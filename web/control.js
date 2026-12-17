@@ -1,9 +1,14 @@
 // The control room. It only listens: it draws what the buses report and which warnings AWS sends.
 import { connect, usingAws } from "./connection.js";
+import { roadFromHash } from "./gps.js";
 
 const $ = (id) => document.getElementById(id);
-const ROAD_KM = 165;
-const CLOSE_UP_KM = 14;
+const testRoad = roadFromHash(location.hash); // a short path marked for a walking test
+const ROAD_KM = testRoad?.length ?? 165;
+const CLOSE_UP_KM = Math.min(14, ROAD_KM);
+const ENDS = testRoad ? ["Start", "End"] : ["Noida", "Agra"];
+const at = (km) => (testRoad ? `${Math.round(km * 1000)} m` : `km ${km.toFixed(1)}`);
+const far = (metres) => (metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`);
 const WARN_KM = 3; // the next three match lambda/index.js
 const LOST_MS = 15000;
 const FORGET_MS = 600000;
@@ -23,21 +28,21 @@ function onMessage(topic, payload) {
   else if (kind === "warn") onWarning(target, message);
 }
 
-function onPosition({ bus: id, km, dir, speed, t, left }) {
+function onPosition({ bus: id, km, dir, speed, t, left, simulated, speedTimes }) {
   if (left === true) { buses.delete(id); return; } // the simulator has finished: not a lost signal
   if (typeof id !== "string" || ![km, speed, t].every(Number.isFinite) || (dir !== 1 && dir !== -1)) return;
   const bus = buses.get(id) ?? { id, warnedAt: 0, ahead: [], stopped: false };
   if (bus.t >= t) return; // late or repeated
-  buses.set(id, Object.assign(bus, { km, dir, speed, t, heard: Date.now(), lost: false }));
+  buses.set(id, Object.assign(bus, { km, dir, speed, t, simulated: simulated !== false, speedTimes: speedTimes > 1 ? speedTimes : 1, heard: Date.now(), lost: false }));
   const stopped = speed <= SLOW;
-  if (stopped !== bus.stopped) log(stopped ? `Bus ${id} stopped at km ${km.toFixed(1)}` : `Bus ${id} is moving again`);
+  if (stopped !== bus.stopped) log(stopped ? `Bus ${id} stopped at ${at(km)}` : `Bus ${id} is moving again`);
   bus.stopped = stopped;
 }
 
 function onWarning(id, { at, ahead }) {
   const bus = buses.get(id);
   if (!bus || at < bus.warnedAt || !Array.isArray(ahead)) return;
-  if (ahead.length && !bus.ahead.length) log(`Bus ${id} warned: ${ahead[0].state === "unknown" ? "lost contact with a stopped bus" : "a bus has stopped"} ${(ahead[0].metres / 1000).toFixed(1)} km ahead`);
+  if (ahead.length && !bus.ahead.length) log(`Bus ${id} warned: ${ahead[0].state === "unknown" ? "lost contact with a stopped bus" : "a bus has stopped"} ${far(ahead[0].metres)} ahead`);
   Object.assign(bus, { warnedAt: at, ahead });
 }
 
@@ -71,7 +76,7 @@ function draw(name, attributes, parent, text) {
 function placeNow(bus) {
   if (bus.lost) return bus.km;
   const hours = Math.min(Date.now() - bus.heard, 6000) / 3600000;
-  return Math.min(ROAD_KM, Math.max(0, bus.km + bus.dir * bus.speed * hours));
+  return Math.min(ROAD_KM, Math.max(0, bus.km + (bus.dir * bus.speed * hours) / bus.speedTimes));
 }
 
 let centre = 42;
@@ -97,7 +102,7 @@ function drawRoad(svg, from, to, { top, lane, every }, all) {
   for (let km = Math.ceil(from / every) * every; km <= to; km += every) {
     draw("line", { class: "tick", x1: x(km), x2: x(km), y1: top + lane * 2, y2: top + lane * 2 + 5 }, svg);
     const anchor = x(km) < 20 ? "start" : x(km) > width - 20 ? "end" : "middle";
-    draw("text", { x: x(km), y: top + lane * 2 + 20, "text-anchor": anchor }, svg, km === 0 || km === ROAD_KM ? `${km} ${km ? "Agra" : "Noida"}` : `km ${km}`);
+    draw("text", { x: x(km), y: top + lane * 2 + 20, "text-anchor": anchor }, svg, testRoad ? at(km) : km === 0 || km === ROAD_KM ? `${km} ${ENDS[km ? 1 : 0]}` : `km ${km}`);
   }
   // Vehicles keep left in India, so buses to Agra (driving right) are in the upper lane.
   const y = (bus) => top + lane * (bus.dir === 1 ? 0.5 : 1.5);
@@ -112,13 +117,15 @@ function render() {
     if (!bus.lost && now - bus.heard > LOST_MS) {
       bus.lost = true;
       bus.ahead = [];
-      log(`Lost contact with bus ${id} near km ${bus.km.toFixed(1)}`);
+      log(`Lost contact with bus ${id} near ${at(bus.km)}`);
     }
     bus.place = placeNow(bus);
   }
   const all = [...buses.values()];
   const count = (state) => all.filter((bus) => stateOf(bus) === state).length;
   $("total").textContent = all.length - count("unknown");
+  const real = all.filter((bus) => !bus.simulated).length;
+  $("kind").textContent = real === 0 ? "SIMULATED BUSES" : `${real} WITH REAL GPS${real < all.length ? ", THE REST SIMULATED" : ""}${all.some((bus) => bus.speedTimes > 1) ? " (walking test, speed counted 4 times)" : ""}`;
   for (const state of ["stopped", "warned", "unknown"]) $(`count-${state}`).textContent = count(state);
 
   chooseCentre(all);
@@ -134,10 +141,10 @@ function render() {
   draw("rect", { class: "window", x: small.x(from), y: 2, width: small.x(to) - small.x(from), height: 44, rx: 4 }, overview);
 
   const detail = $("detail");
-  $("detail-title").textContent = `Close-up, km ${from.toFixed(0)} to ${to.toFixed(0)}`;
-  const big = drawRoad(detail, from, to, { top: 50, lane: 50, every: 2 }, all);
-  draw("text", { x: 12, y: 30 }, detail, "To Agra →");
-  draw("text", { x: 12, y: 200 }, detail, "← To Noida");
+  $("detail-title").textContent = testRoad ? `The whole path, ${at(ROAD_KM)}` : `Close-up, km ${from.toFixed(0)} to ${to.toFixed(0)}`;
+  const big = drawRoad(detail, from, to, { top: 50, lane: 50, every: testRoad ? Math.ceil(ROAD_KM / 0.25) * 0.05 : 2 }, all);
+  draw("text", { x: 12, y: 30 }, detail, `To ${ENDS[1]} →`);
+  draw("text", { x: 12, y: 200 }, detail, `← To ${ENDS[0]}`);
   for (const bus of big.visible) {
     if (!bus.stopped) continue;
     const [start, end] = [bus.place - bus.dir * WARN_KM, bus.place].sort((a, b) => a - b);
@@ -164,7 +171,7 @@ function showTip() {
   $("tip").hidden = !bus;
   if (!bus) return;
   const words = { moving: "Moving", stopped: "Stopped", warned: "Being warned", unknown: "Lost contact" };
-  $("tip").textContent = `Bus ${bus.id}\n${words[stateOf(bus)]}, ${Math.round(bus.speed)} km/h${bus.lost ? " when last heard" : ""}\nkm ${bus.place.toFixed(1)}`;
+  $("tip").textContent = `Bus ${bus.id}\n${words[stateOf(bus)]}, ${Math.round(bus.speed / bus.speedTimes)} km/h${bus.lost ? " when last heard" : ""}\n${at(bus.place)}`;
   $("tip").style.left = `${Math.min(hovered.x + 14, innerWidth - 180)}px`;
   $("tip").style.top = `${hovered.y + 14}px`;
 }
@@ -183,6 +190,7 @@ $("overview").onclick = (event) => {
 $("follow").onclick = () => { chosen = false; $("follow").hidden = true; };
 
 // ---------- Start ----------
+$("overview").style.display = $("overview-title").style.display = testRoad ? "none" : "";
 setInterval(render, 200);
 render();
 try {

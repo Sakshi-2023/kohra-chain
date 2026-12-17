@@ -2,6 +2,7 @@
 // The driver never has to press anything. The brake button only controls our simulated bus.
 import { connect, usingAws } from "./connection.js";
 import { createDrive } from "./drive.js";
+import { createGpsDrive, createRoad, expressway, roadFromHash, roadToHash, watchGps, WALKING_TIMES } from "./gps.js";
 
 const $ = (id) => document.getElementById(id);
 const WARNING = "आगे गाड़ी रुकी है, धीरे चलाइए।";
@@ -24,11 +25,13 @@ function setStatus(state, detail = "") {
   $("status").dataset.state = state;
 }
 
-async function start(position) {
+const roomCode = () => $("room").value.trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32) || "team1";
+
+async function start(makeDrive) {
   speak("तैयार"); // browsers only allow sound after a tap, so we use both kinds of sound here
   unlockRecording();
-  room = $("room").value.trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32) || "team1";
-  $("choose").hidden = true;
+  room = roomCode();
+  $("choose").hidden = $("mark").hidden = true;
   $("drive").hidden = false;
   setStatus("connecting");
   keepScreenOn();
@@ -44,8 +47,10 @@ async function start(position) {
     if (topic.includes("/warn/")) showHazards(message);
     else showReply(message);
   });
-  drive = createDrive(position);
+  drive = makeDrive();
+  $("brake").hidden = Boolean(drive.road); // with real GPS, you stop by stopping
   $("brake").disabled = false;
+  if (drive.road) $("mode").textContent = drive.road.walking ? `REAL GPS, WALKING TEST: speed counted ${WALKING_TIMES} times` : "REAL GPS";
   new Worker("ticker.js").onmessage = tick; // 4 times a second
 }
 
@@ -62,8 +67,10 @@ let wasSlow = false;
 
 function tick() {
   drive.tick();
-  const { km, dir, speed } = drive.bus;
-  $("position").textContent = `km ${km.toFixed(1)}, towards ${dir === 1 ? "Agra" : "Noida"}, ${Math.round(speed)} km/h`;
+  const { speed } = drive.bus;
+  const problem = drive.problem?.();
+  $("position").textContent = problem || describe(drive);
+  if (problem) { checkSignal(); return; } // never report a place we aren't sure of
 
   const slow = speed <= SLOW;
   if (slow && !wasSlow) $("shown").textContent = $("spoken").textContent = "waiting…";
@@ -78,12 +85,17 @@ function tick() {
   checkSignal();
 }
 
+function describe({ bus: { km, dir, speed }, road }) {
+  if (!road?.walking) return `km ${km.toFixed(1)}, towards ${dir === 1 ? "Agra" : "Noida"}, ${Math.round(speed)} km/h`;
+  return `${Math.round(km * 1000)} m along the path, towards the ${dir === 1 ? "end" : "start"}, walking at ${(speed / WALKING_TIMES).toFixed(1)} km/h`;
+}
+
 function report() {
   if (!client.connected) return; // an old position is no use later
   lastReport = Date.now();
   const { km, dir, speed } = drive.bus;
   client.publish(`kohra/test/${room}/position`,
-    JSON.stringify({ bus: busId, km, dir, speed, t: lastReport, warned: ahead.length > 0, simulated: true }), { qos: 1 });
+    JSON.stringify({ bus: busId, km, dir, speed, t: lastReport, warned: ahead.length > 0, simulated: !drive.road, speedTimes: drive.road?.walking ? WALKING_TIMES : 1 }), { qos: 1 });
 }
 
 // ---------- Warnings from AWS ----------
@@ -109,7 +121,7 @@ function showHazards(message) {
   }
 
   const nearest = ahead[0];
-  $("distance").textContent = `${(nearest.metres / 1000).toFixed(1)} km ahead`;
+  $("distance").textContent = nearest.metres < 1000 ? `${Math.round(nearest.metres / 10) * 10} m ahead` : `${(nearest.metres / 1000).toFixed(1)} km ahead`;
   if (nearest.state === "unknown") setWarning("unknown", "Lost contact with the stopped bus. It may still be there. Drive slowly.");
   else setWarning("alert", WARNING);
 
@@ -179,7 +191,61 @@ function speak(text, onStart = () => {}, onError = () => {}) {
 }
 
 // ---------- Buttons ----------
-for (const button of document.querySelectorAll("[data-start]")) button.onclick = () => start(button.dataset.start);
+for (const button of document.querySelectorAll("[data-start]")) button.onclick = () => start(() => createDrive(button.dataset.start));
+
+$("gps-expressway").onclick = () => start(() => createGpsDrive(expressway()));
+
+// A walking test needs a road. It comes in the link, or we mark one by walking from end to end.
+let testRoad = roadFromHash(location.hash);
+const startWalking = () => start(() => createGpsDrive(testRoad));
+if (testRoad) $("gps-walk").textContent = `Start the walking test (${Math.round(testRoad.length * 1000)} m path)`;
+$("gps-walk").onclick = () => (testRoad ? startWalking() : markRoad());
+$("walk").onclick = startWalking;
+
+function markRoad() {
+  $("choose").hidden = true;
+  $("mark").hidden = false;
+  let here;
+  let first;
+  const stop = watchGps((reading) => {
+    here = reading;
+    const good = reading.accuracy <= 20;
+    $("accuracy").textContent = `GPS is accurate to ${Math.round(reading.accuracy)} m.${good ? "" : " Wait under open sky until it is 20 m or better."}`;
+    $("mark-start").disabled = !good;
+    $("mark-end").disabled = !good || !first;
+  }, (text) => { $("accuracy").textContent = text; });
+
+  $("mark-start").onclick = () => {
+    first = [here.lat, here.lon];
+    $("mark-start").textContent = "Start marked. Tap to mark it again";
+    $("mark-result").textContent = "Now walk to the other end.";
+    $("mark-end").disabled = false;
+  };
+  $("mark-end").onclick = () => {
+    const points = [first, [here.lat, here.lon]];
+    testRoad = roadFromHash(roadToHash(points));
+    const metres = Math.round(createRoad(points).length * 1000);
+    if (!testRoad) { $("mark-result").textContent = `That is ${metres} m. It must be between 50 and 3000 m.`; return; }
+    stop();
+    $("mark-start").hidden = $("mark-end").hidden = $("accuracy").hidden = true;
+    $("mark-result").textContent = `Your path is ${metres} m long.`;
+    $("marked").hidden = false;
+    const query = new URLSearchParams(location.search);
+    query.set("room", roomCode());
+    history.replaceState(null, "", `?${query}${roadToHash(points)}`); // so a reload keeps the road
+    $("control-link").href = `control.html${location.search}${location.hash}`;
+  };
+}
+
+$("share").onclick = async () => {
+  try {
+    if (navigator.share) await navigator.share({ title: "Kohra Chain walking test", url: location.href });
+    else {
+      await navigator.clipboard.writeText(location.href);
+      $("share").textContent = "Link copied";
+    }
+  } catch {} // closed the share menu
+};
 
 $("brake").onclick = () => {
   drive.bus.braking = !drive.bus.braking;

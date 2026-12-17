@@ -11,7 +11,7 @@
 <body>
   <header>
     <h1>Kohra Chain control room</h1>
-    <p><strong>SIMULATED BUSES</strong> <span id="where"></span> <span id="status">Connecting…</span></p>
+    <p><strong id="kind">SIMULATED BUSES</strong> <span id="where"></span> <span id="status">Connecting…</span></p>
   </header>
 
   <dl id="counts">
@@ -22,7 +22,7 @@
   </dl>
 
   <section aria-label="Map of the road">
-    <h2>Whole road, 165 km <small>Click to look at another part</small></h2>
+    <h2 id="overview-title">Whole road, 165 km <small>Click to look at another part</small></h2>
     <svg id="overview" role="img" aria-label="All buses on the road"></svg>
     <h2 id="detail-title">Close-up</h2>
     <svg id="detail" role="img" aria-label="Close-up of one part of the road"></svg>
