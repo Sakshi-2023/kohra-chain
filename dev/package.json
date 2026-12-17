@@ -1,0 +1,14 @@
+{
+  "name": "kohra-dev-server",
+  "private": true,
+  "description": "Runs the web page and a small MQTT broker on your laptop, so you can work without AWS.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "aedes": "^1.3.0",
+    "mqtt": "^5.18.0",
+    "ws": "^8.23.3"
+  }
+}

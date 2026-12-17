@@ -1,0 +1,54 @@
+# The AWS resources for milestone 1. CloudFormation reads this file and creates everything in it.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Kohra Chain - lets phones connect to AWS IoT Core as guests
+
+Resources:
+  # Hands each phone a temporary guest pass, so nobody needs to sign in.
+  GuestPool:
+    Type: AWS::Cognito::IdentityPool
+    Properties:
+      AllowUnauthenticatedIdentities: true
+
+  # What a guest is allowed to do: exchange messages under kohra/test/ and nothing else.
+  GuestRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: cognito-identity.amazonaws.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                cognito-identity.amazonaws.com:aud: !Ref GuestPool
+              ForAnyValue:StringLike:
+                cognito-identity.amazonaws.com:amr: unauthenticated
+      Policies:
+        - PolicyName: kohra-messages
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: iot:Connect
+                Resource: !Sub arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:client/kohra-*
+              - Effect: Allow
+                Action:
+                  - iot:Publish
+                  - iot:Receive
+                Resource: !Sub arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topic/kohra/test/*
+              - Effect: Allow
+                Action: iot:Subscribe
+                Resource: !Sub arn:${AWS::Partition}:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/kohra/test/*
+
+  GuestPoolRole:
+    Type: AWS::Cognito::IdentityPoolRoleAttachment
+    Properties:
+      IdentityPoolId: !Ref GuestPool
+      Roles:
+        unauthenticated: !GetAtt GuestRole.Arn
+
+Outputs:
+  IdentityPoolId:
+    Value: !Ref GuestPool
