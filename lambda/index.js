@@ -64,7 +64,6 @@ async function handle(report, store, publish, now = Date.now()) {
 }
 
 // ---------- AWS only ----------
-let aws;
 function connectToAws() {
   const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
   const { DynamoDBDocumentClient, QueryCommand, PutCommand } = require("@aws-sdk/lib-dynamodb");
@@ -94,8 +93,8 @@ function connectToAws() {
   };
 }
 
-exports.handler = async (event) => {
-  aws ??= connectToAws();
-  await handle(event, aws.store, aws.publish);
-};
+// Connect once, while AWS is starting this copy of the code, so that no warning has to wait for it.
+const aws = process.env.TABLE ? connectToAws() : undefined;
+
+exports.handler = (event) => handle(event, aws.store, aws.publish);
 exports.handle = handle;

@@ -1,5 +1,6 @@
-// Puts simulated buses on the road, makes one stop, and checks every warning against the true positions.
+// Puts simulated buses on the road, makes one stop (or several, one after another), and checks every warning against the true positions.
 //   npm run simulate -- --buses 20 --room team1          (through AWS)
+//   npm run simulate -- --buses 200 --stops 10 --stopfor 15
 //   npm run simulate -- --buses 20 --practice            (through the practice server)
 const net = require("node:net");
 const { parseArgs } = require("node:util");
@@ -40,28 +41,31 @@ function move(bus, seconds) {
 function createScore() {
   const expected = new Map(); // buses that were behind when the stop began, and how many metres behind
   const delays = new Map(); // first warning for each bus, in ms after the stop began
+  const passed = new Set(); // buses that drove past the hazard before any warning reached them
   const wrong = new Set();
   return {
     stopBegan(hazard, buses) {
       for (const bus of buses)
         if (bus !== hazard && bus.dir === hazard.dir && gap(bus, hazard) > 0 && gap(bus, hazard) <= WARN_KM) expected.set(bus.bus, Math.round(gap(bus, hazard) * 1000));
     },
+    moved(bus, hazard) {
+      if (expected.has(bus.bus) && !delays.has(bus.bus) && gap(bus, hazard) <= 0) passed.add(bus.bus);
+    },
     warning(bus, hazard, delay) {
       const distance = gap(bus, hazard);
       const correct = bus.dir === hazard.dir && distance > -SLACK_KM && distance < WARN_KM + SLACK_KM;
       if (!correct) wrong.add(bus.bus);
-      else if (!delays.has(bus.bus)) delays.set(bus.bus, delay);
+      else if (!delays.has(bus.bus) && !passed.has(bus.bus)) delays.set(bus.bus, delay);
     },
     result() {
-      const times = [...expected.keys()].filter((bus) => delays.has(bus)).map((bus) => delays.get(bus)).sort((a, b) => a - b);
+      const metres = (keep) => [...expected].filter(([bus]) => keep(bus)).map(([, distance]) => distance);
       return {
         shouldBeWarned: expected.size,
-        wereWarned: times.length,
-        missedMetres: [...expected].filter(([bus]) => !delays.has(bus)).map(([, metres]) => metres),
+        times: [...delays].filter(([bus]) => expected.has(bus)).map(([, delay]) => delay),
+        tooCloseMetres: metres((bus) => passed.has(bus)),
+        missedMetres: metres((bus) => !passed.has(bus) && !delays.has(bus)),
         warnedLater: [...delays.keys()].filter((bus) => !expected.has(bus)).length,
         warnedWrongly: wrong.size,
-        typicalMs: times[Math.floor(times.length / 2)],
-        slowestMs: times.at(-1),
       };
     },
   };
@@ -73,6 +77,7 @@ async function main() {
     buses: { type: "string", default: "20" },
     room: { type: "string", default: "team1" },
     stopfor: { type: "string", default: "45" }, // seconds
+    stops: { type: "string", default: "1" },
     practice: { type: "boolean", default: false },
   } });
   const count = Math.min(200, Math.max(2, Number(values.buses) || 20));
@@ -88,11 +93,10 @@ async function main() {
 
   const buses = createBuses(count);
   const byId = new Map(buses.map((bus) => [bus.bus, bus]));
-  const score = createScore();
+  let score;
   const run = Date.now();
   let hazard;
   let stopBegan;
-  let startSeenByAws;
 
   client.on("message", (topic, payload) => {
     const bus = byId.get(topic.split("/")[4]);
@@ -102,9 +106,8 @@ async function main() {
     for (const { id } of ahead) {
       const [busId, since] = id.split(":");
       // Both times come from this laptop's clock, so they can be compared.
-      if (busId !== hazard?.bus || !stopBegan) continue;
-      score.warning(bus, hazard, Date.now() - stopBegan);
-      startSeenByAws = Number(since); // later than the real start if AWS missed the first report
+      // The stop's start can be dated a little late, if AWS missed the first report, but never early.
+      if (busId === hazard?.bus && stopBegan && Number(since) >= stopBegan) score.warning(bus, hazard, Date.now() - stopBegan);
     }
   });
 
@@ -112,7 +115,9 @@ async function main() {
     { bus: bus.bus, km: bus.km, dir: bus.dir, speed: bus.speed, t, warned: bus.warned, simulated: true }), { qos: 1 });
 
   // Say goodbye, so the control room doesn't show 200 buses as lost contact.
+  let leaving = false;
   async function leave() {
+    leaving = true;
     clearInterval(timer);
     if (hazard?.broken) { // stopped early with Ctrl+C: clear the stop first, with the two reports AWS needs
       hazard.speed = 60;
@@ -138,11 +143,13 @@ async function main() {
         score.stopBegan(bus, buses);
         console.log(`${bus.bus} has stopped at km ${bus.km.toFixed(1)}`);
       }
+      if (stopBegan && bus !== hazard) score.moved(bus, hazard);
       if (!justStopped && now - run < bus.nextReport) continue;
       // Same timing as web/app.js, except that moving buses report every 5 s to send fewer messages.
       const gapMs = justStopped ? 1000 : slow || bus === hazard ? 2000 : 5000;
       bus.nextReport = now - run + gapMs;
-      report(bus, now).catch(() => {}); // offline for a moment: the next report replaces it
+      // This loop runs 5 times a second, but real phones don't send in step. So spread the reports out.
+      setTimeout(() => { if (!leaving) report(bus, Date.now()).catch(() => {}); }, Math.random() * 200); // offline for a moment: the next report replaces it
     }
     last = now;
   }, 200);
@@ -150,32 +157,47 @@ async function main() {
   console.log(`${count} simulated buses in room "${room}", ${usingAws ? "through AWS" : "through the practice server"}`);
   const wait = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
   await wait(10); // let every bus report at least once
-  // Stop the bus with the most buses behind it.
   const behind = (bus) => buses.filter((other) => other.dir === bus.dir && gap(other, bus) > 0 && gap(other, bus) <= WARN_KM).length;
-  hazard = buses.reduce((best, bus) => (behind(bus) > behind(best) ? bus : best));
-  hazard.broken = true;
-  await wait(Number(values.stopfor) || 45);
-  const result = score.result();
-  hazard.broken = false;
-  console.log(`${hazard.bus} is moving again`);
-  const droveOn = Date.now();
-  while (buses.some((bus) => bus.warned) && Date.now() - droveOn < 30000) await wait(0.1);
-  const stillWarned = buses.filter((bus) => bus.warned).length;
-  const clearedMs = stillWarned ? undefined : Date.now() - droveOn;
+  const results = [];
+  const clearing = [];
+  let neverCleared = 0;
+  for (let i = 0; i < Math.max(1, Number(values.stops) || 1); i++) {
+    // Stop the bus with the most buses behind it, but not the same one twice in a row.
+    hazard = buses.filter((bus) => bus !== hazard).reduce((best, bus) => (behind(bus) > behind(best) ? bus : best));
+    stopBegan = undefined;
+    score = createScore();
+    hazard.broken = true;
+    await wait(Number(values.stopfor) || 45);
+    results.push(score.result());
+    hazard.broken = false;
+    console.log(`${hazard.bus} is moving again`);
+    const droveOn = Date.now();
+    while (buses.some((bus) => bus.warned) && Date.now() - droveOn < 30000) await wait(0.1);
+    if (buses.some((bus) => bus.warned)) neverCleared++;
+    else clearing.push(Date.now() - droveOn);
+  }
+
+  const sum = (key) => results.reduce((total, result) => total + result[key], 0);
+  const list = (key) => results.flatMap((result) => result[key]).sort((a, b) => a - b);
+  const times = list("times");
+  const at = (share) => times[Math.min(times.length - 1, Math.floor(times.length * share))];
   const seconds = (ms) => (ms === undefined ? "-" : `${(ms / 1000).toFixed(2)} s`);
+  const withMetres = (key) => `${list(key).length}${list(key).length ? ` (${list(key).join(", ")} m behind)` : ""}`;
   console.log(`
 RESULTS (simulated buses, ${usingAws ? "real AWS" : "practice server"})
   Buses on the road:                     ${count}
-  Behind the stopped bus, should warn:   ${result.shouldBeWarned}
-  Warned:                                ${result.wereWarned}
-  Missed, metres behind the stop:        ${result.missedMetres.join(", ") || "none"}
-  Drove into range later and warned:     ${result.warnedLater}
-  Warned wrongly:                        ${result.warnedWrongly}
-  From stopping to warning, typical:     ${seconds(result.typicalMs)}
-  From stopping to warning, slowest:     ${seconds(result.slowestMs)}
-  AWS dated the stop late by:            ${seconds(startSeenByAws === undefined ? undefined : startSeenByAws - stopBegan)}
-  From driving on to all warnings over:  ${seconds(clearedMs)}
-  Never cleared (within 30 s):           ${stillWarned}`);
+  Stops:                                 ${results.length}
+  Behind a stopped bus, should warn:     ${sum("shouldBeWarned")}
+  Warned in time:                        ${times.length}
+  Passed it before the warning came:     ${withMetres("tooCloseMetres")}
+  Missed:                                ${withMetres("missedMetres")}
+  Drove into range later and warned:     ${sum("warnedLater")}
+  Warned wrongly:                        ${sum("warnedWrongly")}
+  From stopping to warning, typical:     ${seconds(at(0.5))}
+  From stopping to warning, 95% within:  ${seconds(at(0.95))}
+  From stopping to warning, slowest:     ${seconds(times.at(-1))}
+  Slowest to clear after driving on:     ${seconds(clearing.length ? Math.max(...clearing) : undefined)}
+  Not cleared within 30 s:               ${neverCleared}`);
   await leave();
 }
 

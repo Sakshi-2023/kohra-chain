@@ -119,13 +119,24 @@ Resources:
       Principal: iot.amazonaws.com
       SourceArn: !GetAtt PositionRule.Arn
 
+  # An old position is no use: the next report replaces it. So don't let them queue up for hours.
+  DropOldReports:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref Decide
+      Qualifier: $LATEST
+      MaximumEventAgeInSeconds: 60
+      MaximumRetryAttempts: 0
+
   Decide:
     Type: AWS::Lambda::Function
     Properties:
       Runtime: nodejs22.x
       Handler: index.handler
       Role: !GetAtt DecideRole.Arn
-      MemorySize: 512
+      # More memory also means a faster processor. Short runs matter, because a new AWS account
+      # can only run a few copies at once, and reports that find no free copy have to wait.
+      MemorySize: 1769
       Timeout: 10
       Environment:
         Variables:
@@ -199,7 +210,6 @@ Resources:
           }
 
           // ---------- AWS only ----------
-          let aws;
           function connectToAws() {
             const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
             const { DynamoDBDocumentClient, QueryCommand, PutCommand } = require("@aws-sdk/lib-dynamodb");
@@ -229,10 +239,10 @@ Resources:
             };
           }
 
-          exports.handler = async (event) => {
-            aws ??= connectToAws();
-            await handle(event, aws.store, aws.publish);
-          };
+          // Connect once, while AWS is starting this copy of the code, so that no warning has to wait for it.
+          const aws = process.env.TABLE ? connectToAws() : undefined;
+
+          exports.handler = (event) => handle(event, aws.store, aws.publish);
           exports.handle = handle;
 
 Outputs:
