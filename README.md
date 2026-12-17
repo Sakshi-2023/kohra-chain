@@ -2,7 +2,9 @@
 
 When one bus stops in fog, every bus behind it hears about it within seconds.
 
-**Status:** milestone 1 of 4. One phone can trigger a spoken warning on another.
+**Status:** milestone 2 of 4. Each phone reports its position. When a bus stops, only the buses up to 3 km behind it, on the same side, get a spoken warning.
+
+**Simulated:** the buses' movement, the simplified 165 km road and its one rest stop. No real GPS is used yet.
 
 ## Run it on a laptop (no AWS account needed)
 
@@ -14,9 +16,9 @@ npm install
 npm start
 ```
 
-Open http://localhost:8080 in two tabs. Choose "Bus in front" in one and "Bus behind" in the other.
+Open http://localhost:8080 in several tabs and pick a different position in each. Press "Brake" on the bus in front.
 
-Run the tests with `npm test` in `dev/`.
+Run the tests with `npm test` in `dev/`. After changing `lambda/index.js`, run `npm run build` to copy it into the template.
 
 ## Run it on AWS
 
@@ -30,8 +32,14 @@ Run the tests with `npm test` in `dev/`.
 | Folder | What it holds |
 |---|---|
 | `web/` | The page that phones open |
+| `lambda/` | The rules: who has stopped, and who must be warned |
 | `infra/` | The AWS resources, described as code |
 | `dev/` | Practice server and tests |
+
+## Known limits
+
+- Phones connect as guests, so a stranger could report a fake bus. A real service would need each bus to sign in.
+- A bus that goes silent is forgotten after 10 minutes.
 
 ## Credits
 

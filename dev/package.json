@@ -4,7 +4,8 @@
   "description": "Runs the web page and a small MQTT broker on your laptop, so you can work without AWS.",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node build.js"
   },
   "dependencies": {
     "aedes": "^1.3.0",

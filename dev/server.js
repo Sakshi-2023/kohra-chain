@@ -1,10 +1,12 @@
 // Practice server: serves the web page and passes messages between phones, all on your laptop.
-// It stands in for AWS IoT Core, so you can test without an AWS account.
+// It stands in for AWS IoT Core, Lambda and DynamoDB, so you can test without an AWS account.
 const http = require("node:http");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { WebSocketServer, createWebSocketStream } = require("ws");
+const { handle } = require("../lambda/index.js");
+const memoryStore = require("./memory-store.js");
 
 const WEB = path.join(__dirname, "..", "web");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".mp3": "audio/mpeg", ".json": "application/json" };
@@ -12,6 +14,17 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 async function startServer(port = 8080) {
   const { Aedes } = await import("aedes");
   const broker = await Aedes.createBroker();
+
+  // On AWS, an IoT rule starts our Lambda for each position message. Here we call the same code directly.
+  const store = memoryStore();
+  const publish = (topic, message) => new Promise((resolve) => broker.publish({ topic, payload: JSON.stringify(message), qos: 1 }, resolve));
+  broker.subscribe("kohra/test/+/position", (packet, done) => {
+    done();
+    try {
+      const report = JSON.parse(packet.payload.toString());
+      handle({ ...report, room: packet.topic.split("/")[2] }, store, publish).catch(console.error);
+    } catch {} // not JSON: ignore it
+  });
 
   const server = http.createServer(async (request, response) => {
     const name = decodeURIComponent(new URL(request.url, "http://x").pathname);

@@ -14,13 +14,16 @@ input { font: inherit; padding: 12px; border-radius: 8px; border: 1px solid #5d6
 button { font: inherit; font-weight: 600; padding: 18px; border: 0; border-radius: 10px; background: #ffc53d; color: #1a1300; cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.stop { background: #d92d20; color: #fff; font-size: 28px; padding: 48px 18px; }
+.stop { background: #d92d20; color: #fff; font-size: 24px; padding: 24px 18px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 0; }
 dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 #message { font-size: 32px; line-height: 1.4; font-weight: 700; color: #f2f5f7; }
-#behind.alert { max-width: none; background: #d92d20; }
-#behind.unknown { max-width: none; background: #8a5200; }
-#behind.alert #message { color: #fff; }
+#drive.alert { max-width: none; background: #b42318; }
+#drive.unknown { max-width: none; background: #8a5200; }
+#drive.alert p, #drive.unknown p { color: #fff; }
+#drive.alert .stop, #drive.unknown .stop { background: #12181f; }
+#position, #distance { font-variant-numeric: tabular-nums; }
+.simulated { font-size: 14px; font-weight: 700; letter-spacing: .08em; }
 footer { background: #1c242d; }
 footer[data-state="connected"] { color: #7ee2a0; }
 footer[data-state="error"], footer[data-state="reconnecting"] { color: #ffb4a8; }

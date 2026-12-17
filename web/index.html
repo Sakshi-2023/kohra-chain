@@ -15,25 +15,25 @@
   </header>
 
   <main id="choose">
-    <h1>Which bus is this phone?</h1>
+    <h1>Where is this bus?</h1>
     <label>Room code <input id="room" autocomplete="off" autocapitalize="none"></label>
-    <p>Use the same code on both phones.</p>
-    <button id="be-front">Bus in front</button>
-    <button id="be-behind">Bus behind</button>
+    <p>Use the same code on every phone.</p>
+    <button data-start="front">In front (km 42)</button>
+    <button data-start="behind">2 km behind it (km 40)</button>
+    <button data-start="past">2 km past it (km 44)</button>
+    <button data-start="opposite">Other side of the road (km 43)</button>
   </main>
 
-  <main id="front" hidden>
-    <h1>Bus in front</h1>
-    <button id="stop" class="stop" disabled>I have stopped</button>
-    <dl>
-      <dt>Warning shown, round trip</dt><dd id="shown">–</dd>
-      <dt>Warning spoken, round trip</dt><dd id="spoken">–</dd>
-    </dl>
-  </main>
-
-  <main id="behind" hidden>
-    <h1>Bus behind</h1>
+  <main id="drive" hidden>
+    <p class="simulated">SIMULATED DRIVE</p>
+    <p id="position"></p>
     <p id="message" role="alert">No warnings from buses ahead</p>
+    <p id="distance"></p>
+    <button id="brake" class="stop" disabled>Brake</button>
+    <dl>
+      <dt>From stopping to warning shown behind</dt><dd id="shown">–</dd>
+      <dt>From stopping to warning spoken behind</dt><dd id="spoken">–</dd>
+    </dl>
   </main>
 
   <footer id="status" data-state="idle">Not connected</footer>
