@@ -1,0 +1,40 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root { color-scheme: dark; }
+body { margin: 0 auto; max-width: 1400px; padding: 24px; font: 16px/1.5 system-ui, sans-serif; background: #191919; color: #fff; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 24px; flex-wrap: wrap; }
+h1 { font-size: 24px; margin: 0; }
+h2 { font-size: 16px; margin: 24px 0 8px; }
+small, dt, header p, #log time { color: #bdbdbd; }
+small { font-weight: 400; margin-left: 8px; }
+header p { margin: 0; }
+header p > * { margin-left: 12px; }
+header strong { color: #fff; font-size: 14px; letter-spacing: .06em; }
+
+#counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin: 20px 0 0; border-block: 1px solid #303030; padding: 16px 0; }
+dt { display: flex; align-items: center; gap: 8px; }
+dt svg { width: 18px; height: 18px; }
+dd { margin: 0; font-size: 40px; line-height: 1.2; font-weight: 600; }
+
+section > svg { display: block; width: 100%; background: #222; border-radius: 8px; }
+#overview { height: 72px; cursor: pointer; }
+#detail { height: 220px; }
+svg text { fill: #bdbdbd; font-size: 13px; }
+svg text.strong { fill: #fff; font-weight: 600; }
+.road { fill: #333; }
+.middle { stroke: #777; stroke-dasharray: 10 8; }
+.tick { stroke: #474747; }
+.window { fill: rgba(255, 255, 255, .1); stroke: #bdbdbd; }
+.zone { fill: #dc3c3d; opacity: .18; }
+.moving { fill: #9fb3c8; }
+.stopped { fill: #dc3c3d; stroke: #fff; stroke-width: 2; }
+.warned { fill: #fbb315; stroke: #222; stroke-width: 1; }
+.unknown { fill: #222; stroke: #fff; stroke-width: 2; stroke-dasharray: 3 2; }
+.hit { fill: transparent; }
+
+button { font: inherit; margin-top: 12px; padding: 8px 14px; border: 1px solid #777; border-radius: 6px; background: none; color: #fff; cursor: pointer; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#log { list-style: none; margin: 0; padding: 0; height: 220px; overflow-y: auto; }
+#log li { padding: 6px 0; border-bottom: 1px solid #303030; }
+#log time { margin-right: 12px; font-variant-numeric: tabular-nums; }
+#tip { position: fixed; pointer-events: none; background: #000; border: 1px solid #777; border-radius: 6px; padding: 6px 10px; font-size: 14px; white-space: pre-line; }

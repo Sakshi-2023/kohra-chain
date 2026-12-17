@@ -2,7 +2,9 @@
 import { config } from "./config.js";
 import { signedIotUrl } from "./sign.js";
 
-export const usingAws = Boolean(config.iotEndpoint && config.identityPoolId && config.region);
+// Add ?practice to the page address to use the practice server even when AWS is set up.
+const practice = new URLSearchParams(location.search).has("practice");
+export const usingAws = !practice && Boolean(config.iotEndpoint && config.identityPoolId && config.region);
 
 async function cognito(action, body) {
   const response = await fetch(`https://cognito-identity.${config.region}.amazonaws.com/`, {

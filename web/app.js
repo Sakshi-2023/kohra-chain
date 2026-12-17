@@ -25,12 +25,13 @@ function setStatus(state, detail = "") {
 }
 
 async function start(position) {
-  speak("तैयार"); // browsers only allow sound after a tap, so we speak once here
+  speak("तैयार"); // browsers only allow sound after a tap, so we use both kinds of sound here
+  unlockRecording();
   room = $("room").value.trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32) || "team1";
   $("choose").hidden = true;
   $("drive").hidden = false;
   setStatus("connecting");
-  navigator.wakeLock?.request("screen").catch(() => {}); // keeps the screen on (needs https)
+  keepScreenOn();
   try {
     client = await connect({ onStatus: setStatus });
   } catch (error) {
@@ -45,11 +46,18 @@ async function start(position) {
   });
   drive = createDrive(position);
   $("brake").disabled = false;
-  setInterval(tick, 250);
+  new Worker("ticker.js").onmessage = tick; // 4 times a second
 }
+
+// Needs https. The phone drops this when you switch apps, so ask again on coming back.
+function keepScreenOn() {
+  if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (drive) keepScreenOn(); });
 
 // ---------- Reporting our position ----------
 let lastReport = 0;
+let reportGap = REPORT_MS;
 let wasSlow = false;
 
 function tick() {
@@ -59,8 +67,13 @@ function tick() {
 
   const slow = speed <= SLOW;
   if (slow && !wasSlow) $("shown").textContent = $("spoken").textContent = "waiting…";
-  // Report every 2 seconds, and at once when the bus slows right down.
-  if (Date.now() - lastReport >= REPORT_MS || (slow && !wasSlow)) report();
+  // Report every 2 seconds. When the bus slows right down, report at once and again after
+  // 1 second, because AWS waits for two reports before it believes a bus has stopped.
+  const justStopped = slow && !wasSlow;
+  if (justStopped || Date.now() - lastReport >= reportGap) {
+    report();
+    reportGap = justStopped ? 1000 : REPORT_MS;
+  }
   wasSlow = slow;
   checkSignal();
 }
@@ -89,7 +102,7 @@ function showHazards(message) {
 
   if (!ahead.length) {
     if (!hadWarning) return;
-    speechSynthesis.cancel();
+    stopSpeaking();
     setWarning("", "Warning over. Keep watching the road.");
     $("distance").textContent = "";
     return;
@@ -105,10 +118,10 @@ function showHazards(message) {
     lastSpoken = Date.now();
     const reply = (event) => client.publish(`kohra/test/${room}/ack/${nearest.id.split(":")[0]}`, JSON.stringify({ id: nearest.id, event }), { qos: 1 });
     reply("shown");
-    speak(WARNING, () => reply("spoken"), () => reply("no-voice"));
+    speakWarning(() => reply("spoken"), () => reply("no-voice"));
   } else if (Date.now() - lastSpoken >= SPEAK_AGAIN_MS) {
     lastSpoken = Date.now();
-    speak(WARNING);
+    speakWarning();
   }
 }
 
@@ -130,6 +143,30 @@ function showReply({ id, event }) {
   const field = event === "shown" ? "shown" : "spoken";
   if ($(field).textContent !== "waiting…") return;
   $(field).textContent = event === "no-voice" ? "failed" : `${((Date.now() - since) / 1000).toFixed(2)} s`;
+}
+
+// The warning is a recording made with Amazon Polly, so every phone sounds the same.
+// If the recording is missing or won't play, the phone's own Hindi voice is used.
+const recording = new Audio("warning.mp3");
+recording.preload = "auto";
+
+function unlockRecording() {
+  recording.muted = true;
+  recording.play().catch(() => {}).then(() => {
+    recording.pause();
+    recording.muted = false;
+  });
+}
+
+function speakWarning(onStart = () => {}, onError = () => {}) {
+  stopSpeaking();
+  recording.currentTime = 0;
+  recording.play().then(onStart, () => speak(WARNING, onStart, onError));
+}
+
+function stopSpeaking() {
+  recording.pause();
+  speechSynthesis.cancel();
 }
 
 function speak(text, onStart = () => {}, onError = () => {}) {

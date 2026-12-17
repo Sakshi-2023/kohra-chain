@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
+    "simulate": "node simulate.js",
     "build": "node build.js"
   },
   "dependencies": {

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kohra Chain control room</title>
+  <link rel="stylesheet" href="control.css">
+  <script src="mqtt.min.js"></script>
+  <script type="module" src="control.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Kohra Chain control room</h1>
+    <p><strong>SIMULATED BUSES</strong> <span id="where"></span> <span id="status">Connecting…</span></p>
+  </header>
+
+  <dl id="counts">
+    <div><dt>Buses reporting</dt><dd id="total">0</dd></div>
+    <div><dt><svg viewBox="-10 -10 20 20"><use href="#stopped"/></svg>Stopped</dt><dd id="count-stopped">0</dd></div>
+    <div><dt><svg viewBox="-10 -10 20 20"><use href="#warned"/></svg>Being warned</dt><dd id="count-warned">0</dd></div>
+    <div><dt><svg viewBox="-10 -10 20 20"><use href="#unknown"/></svg>Lost contact</dt><dd id="count-unknown">0</dd></div>
+  </dl>
+
+  <section aria-label="Map of the road">
+    <h2>Whole road, 165 km <small>Click to look at another part</small></h2>
+    <svg id="overview" role="img" aria-label="All buses on the road"></svg>
+    <h2 id="detail-title">Close-up</h2>
+    <svg id="detail" role="img" aria-label="Close-up of one part of the road"></svg>
+    <button id="follow" hidden>Go back to following stopped buses</button>
+  </section>
+
+  <section>
+    <h2>What happened</h2>
+    <ol id="log"><li>Waiting for buses to report</li></ol>
+  </section>
+
+  <div id="tip" hidden></div>
+
+  <!-- Every state has its own shape as well as its own colour. -->
+  <svg width="0" height="0" aria-hidden="true">
+    <defs>
+      <circle id="moving" r="6" class="moving"/>
+      <rect id="stopped" x="-8" y="-8" width="16" height="16" rx="2" class="stopped"/>
+      <path id="warned" d="M0 -9 L9 7 L-9 7 Z" class="warned"/>
+      <circle id="unknown" r="7" class="unknown"/>
+    </defs>
+  </svg>
+</body>
+</html>
