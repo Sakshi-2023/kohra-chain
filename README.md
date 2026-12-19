@@ -2,11 +2,45 @@
 
 When one bus stops in fog, every bus behind it hears about it within seconds.
 
-**Status:** milestone 3 of 4. Each phone reports its position. When a bus stops, only the buses up to 3 km behind it, on the same side, get a spoken warning.
+**[Try it in your browser](https://kohra-chain.amplify.app/demo.html)** · [Use your phone as a bus](https://kohra-chain.amplify.app/) · [Control room](https://kohra-chain.amplify.app/control.html)
+
+![Three simulated buses. The one behind is warned in Hindi, the one on the other side of the road is not](docs/demo.jpg)
+
+Each phone reports its position. When a bus stops, only the buses up to 3 km behind it, on the same side, get a spoken warning in Hindi. The driver never has to press anything.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["Phone in the bus<br/>that stops"] -- "km, direction, speed" --> I["AWS IoT Core<br/>passes messages"]
+  I -- "every report" --> L["AWS Lambda<br/>decides who to warn"]
+  L <-- "last report of each bus" --> D[("Amazon DynamoDB")]
+  L -- "only for buses behind" --> I
+  I -- "warning" --> B["Phone in the bus behind<br/>speaks in Hindi"]
+  I -. "everything" .-> C["Control room"]
+```
+
+- **Amazon Cognito** gives each phone a temporary guest pass, so nobody signs in and no key is stored in the page.
+- **AWS Amplify** hosts the pages, **Amazon Polly** made the Hindi recording, and **AWS CloudFormation** creates everything else from one file.
+
+## The hard part
+
+Reports arrive late, twice or not at all, and a wrong warning teaches drivers to ignore the next one.
+
+- A bus counts as stopped only after two slow reports in a row, so one bad reading changes nothing.
+- Late and repeated reports are ignored.
+- A stopped bus that goes silent becomes "unknown", never "clear". The phone behind says it has lost contact and tells the driver to stay slow.
+- Buses in front, on the other side of the road or more than 3 km back hear nothing.
+
+![The control room with 200 simulated buses. One has stopped and the buses behind it are being warned](docs/control-room.jpg)
+
+## What is real and what is simulated
 
 **Real:** the shape of the Yamuna Expressway, and the phone's position when you choose real GPS.
 
-**Simulated:** every bus in the simulator and in the "Simulated drive" buttons, and the one rest stop. GPS has not been tried on the expressway itself.
+**Simulated:** every bus in the simulator and in the "Simulated drive" buttons, and the one rest stop. A simulated driver slows to 20 km/h after a warning.
+
+**Tested so far:** GPS triggered a warning through AWS on one phone with two tabs open. It has not been tried with two separate phones, or on the expressway itself.
 
 ## Run it on a laptop (no AWS account needed)
 

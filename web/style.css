@@ -8,15 +8,17 @@ header, footer { padding: 14px 20px; display: flex; justify-content: space-betwe
 header span, p { color: #b4c0ca; }
 main { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; justify-content: center; }
 h1 { font-size: 28px; line-height: 1.2; margin: 0; }
-h2 { font-size: 20px; line-height: 1.2; margin: 12px 0 0; }
+h2, h3 { font-size: 20px; line-height: 1.2; margin: 12px 0 0; }
 p { margin: 0; }
 a { color: #ffc53d; }
 #marked { display: grid; gap: 16px; }
 label { display: grid; gap: 6px; }
 input { font: inherit; padding: 12px; border-radius: 8px; border: 1px solid #5d6b78; background: #1c242d; color: inherit; }
-button { font: inherit; font-weight: 600; padding: 18px; border: 0; border-radius: 10px; background: #ffc53d; color: #1a1300; cursor: pointer; }
+h3 { font-size: 18px; }
+button, .button { font: inherit; font-weight: 600; padding: 18px; border: 0; border-radius: 10px; background: #ffc53d; color: #1a1300; cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
-button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.button { text-align: center; text-decoration: none; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .stop { background: #d92d20; color: #fff; font-size: 24px; padding: 24px 18px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 0; }
 dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -30,3 +32,12 @@ dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 footer { background: #1c242d; }
 footer[data-state="connected"] { color: #7ee2a0; }
 footer[data-state="error"], footer[data-state="reconnecting"] { color: #ffb4a8; }
+
+/* The try-it page */
+#demo { max-width: 1200px; justify-content: flex-start; }
+#buses { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+#buses h2 { margin: 0 0 8px; }
+iframe { display: block; width: 100%; height: 620px; border: 1px solid #5d6b78; border-radius: 10px; }
+[data-framed] header strong { display: none; }
+@media (max-width: 640px) { #buses section:nth-child(2) { order: -1; } }
+[data-watch] #brake, [data-watch] dl { display: none; }

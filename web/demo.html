@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Try Kohra Chain</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="demo.js"></script>
+</head>
+<body>
+  <header>
+    <strong><a href="index.html" id="home">Kohra Chain</a></strong>
+    <span>Simulated buses</span>
+  </header>
+
+  <main id="intro">
+    <h1>Stop a bus in the fog</h1>
+    <p>Three simulated buses are on the Yamuna Expressway. Each one runs the same page a phone would, with its own connection.</p>
+    <p>Stop the bus in front. The bus 2 km behind should turn red and speak in Hindi. The bus on the other side of the road should stay silent.</p>
+    <button id="start">Start the buses (turn your sound on)</button>
+  </main>
+
+  <main id="demo" hidden>
+    <p>When all three say Connected, press <b>Brake</b> on the bus in front. Press <b>Drive on</b> to clear the warning. <a id="control" target="_blank">See them in the control room</a></p>
+    <div id="buses">
+      <section><h2>Bus behind</h2><iframe data-bus="behind" title="Bus behind"></iframe></section>
+      <section><h2>Bus in front</h2><iframe data-bus="front" title="Bus in front"></iframe></section>
+      <section><h2>Other side of the road</h2><iframe data-bus="opposite" title="Bus on the other side of the road"></iframe></section>
+    </div>
+  </main>
+</body>
+</html>

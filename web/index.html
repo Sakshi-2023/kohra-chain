@@ -15,15 +15,19 @@
   </header>
 
   <main id="choose">
-    <h1>Where is this bus?</h1>
+    <h1>When one bus stops in fog, the buses behind it hear a warning</h1>
+    <p>Kohra Chain is for night-bus drivers on foggy expressways. It needs only a phone, and the driver never has to press anything.</p>
+    <a class="button" id="demo-link" href="demo.html">Try it on this screen</a>
+    <p><a id="control-room" href="control.html">Open the control room</a></p>
+    <h2>Use this phone as a bus</h2>
     <label>Room code <input id="room" autocomplete="off" autocapitalize="none"></label>
     <p>Use the same code on every phone.</p>
-    <h2>Simulated drive</h2>
+    <h3>Simulated drive</h3>
     <button data-start="front">In front (km 42)</button>
     <button data-start="behind">2 km behind it (km 40)</button>
     <button data-start="past">2 km past it (km 44)</button>
     <button data-start="opposite">Other side of the road (km 43)</button>
-    <h2>Real GPS</h2>
+    <h3>Real GPS</h3>
     <p>For passengers and walkers. Never use this while driving.</p>
     <button id="gps-walk">Walking test: mark a road</button>
     <button id="gps-expressway">I'm on the Yamuna Expressway</button>
@@ -46,7 +50,9 @@
   <main id="drive" hidden>
     <p id="mode" class="mode">SIMULATED DRIVE</p>
     <p id="position"></p>
+    <p id="keep-open" hidden>Keep this page open. Phones can pause GPS when you switch away.</p>
     <p id="message" role="alert">No warnings from buses ahead</p>
+    <p id="english"></p>
     <p id="distance"></p>
     <button id="brake" class="stop" disabled>Brake</button>
     <dl>

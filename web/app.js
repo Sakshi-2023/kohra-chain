@@ -5,7 +5,9 @@ import { createDrive } from "./drive.js";
 import { createGpsDrive, createRoad, expressway, roadFromHash, roadToHash, watchGps, WALKING_TIMES } from "./gps.js";
 
 const $ = (id) => document.getElementById(id);
+const VERY_CLOSE_M = 15; // closer than GPS can measure well
 const WARNING = "आगे गाड़ी रुकी है, धीरे चलाइए।";
+const ENGLISH = "A vehicle has stopped ahead. Drive slowly.";
 const REPORT_MS = 2000; // how often the phone reports its position
 const SPEAK_AGAIN_MS = 15000;
 const SIGNAL_LOST_MS = 15000;
@@ -18,6 +20,7 @@ let drive;
 
 $("room").value = new URLSearchParams(location.search).get("room") || "team1";
 $("where").textContent = usingAws ? "Using AWS" : "Using the practice server (not AWS)";
+for (const id of ["demo-link", "control-room"]) $(id).href += location.search; // keep the room and ?practice
 
 function setStatus(state, detail = "") {
   const text = { connecting: "Connecting…", connected: "Connected", reconnecting: "Connection lost, retrying…", error: "Error" };
@@ -50,6 +53,7 @@ async function start(makeDrive) {
   drive = makeDrive();
   $("brake").hidden = Boolean(drive.road); // with real GPS, you stop by stopping
   $("brake").disabled = false;
+  $("keep-open").hidden = !drive.road;
   if (drive.road) $("mode").textContent = drive.road.walking ? `REAL GPS, WALKING TEST: speed counted ${WALKING_TIMES} times` : "REAL GPS";
   new Worker("ticker.js").onmessage = tick; // 4 times a second
 }
@@ -111,6 +115,7 @@ function showHazards(message) {
   lastHeard = Date.now();
   const hadWarning = ahead.length > 0;
   ahead = message.ahead;
+  drive.bus.warned = ahead.length > 0; // a simulated driver slows down
 
   if (!ahead.length) {
     if (!hadWarning) return;
@@ -121,7 +126,7 @@ function showHazards(message) {
   }
 
   const nearest = ahead[0];
-  $("distance").textContent = nearest.metres < 1000 ? `${Math.round(nearest.metres / 10) * 10} m ahead` : `${(nearest.metres / 1000).toFixed(1)} km ahead`;
+  $("distance").textContent = nearest.metres < VERY_CLOSE_M ? "Very close" : nearest.metres < 1000 ? `${Math.round(nearest.metres / 10) * 10} m ahead` : `${(nearest.metres / 1000).toFixed(1)} km ahead`;
   if (nearest.state === "unknown") setWarning("unknown", "Lost contact with the stopped bus. It may still be there. Drive slowly.");
   else setWarning("alert", WARNING);
 
@@ -144,6 +149,7 @@ function checkSignal() {
 }
 
 function setWarning(level, text) {
+  $("english").textContent = text === WARNING ? ENGLISH : "";
   $("drive").className = level;
   if ($("message").textContent !== text) $("message").textContent = text;
 }
