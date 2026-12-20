@@ -8,6 +8,14 @@ When one bus stops in fog, every bus behind it hears about it within seconds.
 
 Each phone reports its position. When a bus stops, only the buses up to 3 km behind it, on the same side, get a spoken warning in Hindi. The driver never has to press anything.
 
+## Why we built this
+
+On 16 December 2025, at least seven buses and three smaller vehicles collided in dense fog on the Yamuna Expressway near Mathura. Thirteen people died.
+
+At 100 km/h, a bus covers about 28 metres every second. In thick fog, a driver may see a stopped bus too late to brake. Signs can warn about fog, but the driver also needs to know that a bus ahead has just stopped.
+
+Read [our research](docs/research.md) for sources and what exists today.
+
 ## How it works
 
 ```mermaid
