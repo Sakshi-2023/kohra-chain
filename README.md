@@ -51,7 +51,11 @@ Reports arrive late, twice or not at all, and a wrong warning teaches drivers to
 **Tested so far:** GPS triggered a warning through AWS on one phone with two tabs open. It has not been tried with two separate phones, or on the expressway itself.
 
 ## Run it on a laptop (no AWS account needed)
+You need [Node.js](https://nodejs.org) and a terminal.
 
+1. Get the code: click *Code → Download ZIP* on GitHub and extract it, or run git clone https://github.com/Sakshi-2023/kohra-chain.git.
+2. Open a terminal in that folder.
+3. Run these commands:
 ```
 cd dev
 npm install
