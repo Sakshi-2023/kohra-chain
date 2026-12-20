@@ -127,6 +127,7 @@ These times are measured on one laptop and don't include a phone speaking.
 - A bus that goes silent is forgotten after 10 minutes.
 - With real GPS, a phone must move about 12 m before it knows its direction. A bus that is already stopped when the page opens isn't reported until it moves.
 - GPS can't tell the expressway from a service road less than 100 m away.
+- - What we would fix first is in [our future plans](docs/future-plans.md).
 
 ## Credits
 
